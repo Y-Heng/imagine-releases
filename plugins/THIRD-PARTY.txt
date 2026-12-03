@@ -1,0 +1,70 @@
+Imagine Windows x64 runtime plugin — third-party notices
+
+Imagine runs these separately distributed programs as child processes. They
+are not part of the Imagine executable or installer. Component licenses and
+notices below do not govern your input/output files. Upstream binaries are
+unmodified; LibreOffice and CPython are staged in an app-local layout.
+
+These are build-time source references, not a written offer or a substitute for
+providing complete corresponding source. Before any public distribution, the
+publisher must satisfy each component's exact source, notice, attribution and
+redistribution terms, including its bundled native dependencies, and confirm
+rights for any proprietary redistributables. A local build does not grant
+permission to publish.
+
+[[document]]
+LibreOffice 26.8.3 — The Document Foundation and contributors (MPL-2.0 and
+other licenses). See runtime/libreoffice/license.txt, LICENSE.html and NOTICE.
+  https://download.documentfoundation.org/libreoffice/src/26.8.3/
+The Microsoft Visual C++ runtime DLLs next to soffice.com are the x64 DLLs
+from the official LibreOffice MSI, not copied from this build machine's OS.
+CPython also includes app-local Microsoft runtime DLLs from its official ZIP.
+Confirm redistribution rights and conditions for both before publication:
+  https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+In the slim bundle, some LibreOffice UI assets are omitted and dictionary
+configuration is edited to retain hyphenation without spelling or thesaurus data.
+
+CPython 3.13.17 — Python Software Foundation (PSF and other licenses).
+See runtime/pdf2docx/LICENSE.txt.
+  https://www.python.org/downloads/release/python-31317/
+
+Wheels and their retained upstream license/third-party notices are under
+runtime/pdf2docx/Lib/site-packages (see the respective .dist-info directories).
+  pdf2docx 0.5.13 (MIT): https://pypi.org/project/pdf2docx/0.5.13/#files
+  PyMuPDF 1.27.2.3 (AGPL-3.0, unless separately commercially licensed):
+    https://pypi.org/project/PyMuPDF/1.27.2.3/#files
+    https://github.com/pymupdf/PyMuPDF/tree/1.27.2.3
+    Includes MuPDF; see COPYING and determine the exact matching MuPDF source,
+    build materials and bundled libraries from the pinned PyMuPDF release.
+    https://github.com/ArtifexSoftware/mupdf
+  fonttools 4.69.1: https://pypi.org/project/fonttools/4.69.1/#files
+  python-docx 1.2.0: https://pypi.org/project/python-docx/1.2.0/#files
+  numpy 2.5.5: https://pypi.org/project/numpy/2.5.5/#files
+  opencv-python-headless 5.1.0.95:
+    https://pypi.org/project/opencv-python-headless/5.1.0.95/#files
+  lxml 6.2.1: https://pypi.org/project/lxml/6.2.1/#files
+  typing-extensions 4.16.0: https://pypi.org/project/typing-extensions/4.16.0/#files
+  fire 0.7.1: https://pypi.org/project/fire/0.7.1/#files
+  termcolor 3.3.0: https://pypi.org/project/termcolor/3.3.0/#files
+
+[[image]]
+ImageMagick 7.1.2-36 — ImageMagick Studio LLC and contributors (ImageMagick
+License and bundled third-party terms). See runtime/imagemagick/LICENSE.txt
+and NOTICE.txt; no endorsement is implied.
+  https://github.com/ImageMagick/ImageMagick/releases/tag/7.1.2-36
+The app-local vcomp140.dll for ImageMagick and msvcp140.dll, vcruntime140.dll,
+and vcruntime140_1.dll for LibRaw come from the Microsoft Visual C++ v14
+Redistributable x64 14.52.37029.0 (Microsoft Corporation).
+They are extracted without running the installer; no files are copied from the
+build machine's installed runtimes. Confirm Microsoft redistribution rights
+and conditions before publishing:
+  https://aka.ms/VCRedistLicense
+  https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution
+
+LibRaw 0.22.3 — LibRaw LLC and contributors (CDDL 1.0 or LGPL 2.1).
+The unmodified Windows x64 dcraw_emu.exe and libraw.dll are distributed with
+runtime/libraw/COPYRIGHT, LICENSE.CDDL and LICENSE.LGPL. The official Windows ZIP
+also contains the source. Provide the corresponding source and build materials
+as required by the selected license before distributing this package.
+  https://www.libraw.org/data/LibRaw-0.22.3-Win64.zip
+  https://github.com/LibRaw/LibRaw/tree/0.22.3

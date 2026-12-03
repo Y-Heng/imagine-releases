@@ -1,0 +1,4 @@
+*.demon text eol=lf
+index.json text eol=lf
+pricing.json text eol=lf
+pricing-index.json text eol=lf

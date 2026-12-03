@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "document-converter",
+  "version": "1.0.0",
+  "name": "文档格式转换",
+  "description": "批量转换 Word、PDF、表格和演示文稿。支持文字型 PDF 转 DOCX，以及 Office、OpenDocument 和部分纯文本格式互转。",
+  "category": "document",
+  "routes": [
+    { "engine": "pdf2docx", "inputs": ["pdf"], "outputs": ["docx"] },
+    { "engine": "libreoffice", "inputs": ["doc", "docx", "odt", "rtf", "txt"], "outputs": ["doc", "docx", "odt", "rtf", "txt", "pdf"] },
+    { "engine": "libreoffice", "inputs": ["xls", "xlsx", "ods", "csv"], "outputs": ["xls", "xlsx", "ods", "csv", "pdf"] },
+    { "engine": "libreoffice", "inputs": ["ppt", "pptx", "odp"], "outputs": ["ppt", "pptx", "odp", "pdf"] }
+  ]
+}
