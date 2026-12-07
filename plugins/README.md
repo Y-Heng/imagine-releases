@@ -33,17 +33,17 @@ Python 是 3.13 x64 嵌入版。`python313._pth` 指向私有标准库和 `./Lib
 ```json
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "model": "per_unit",
   "currency": "points",
   "unit": "image",
-  "rate": { "source": "fixed", "unit_points": 100 }
+  "rate": { "source": "fixed", "unit_points": 10 }
 }
 ```
 
 - 文件须为无 BOM 的 UTF-8、LF，最多 2 KiB。字段均必填，不允许额外字段。`schema` 为 `1`，`model` 为 `per_unit`，`currency` 为 `points`；`revision` 为 1–2147483647 的整数。
 - `unit` 可为 `image`、`document` 或 `file`；前两者必须与该 ID 所有描述符的 `category` 一致，`file` 不限类别。每个单位都是一个选中的输入文件，不按页数、输出数量或结果计费。
-- `fixed` 必须提供 1–2147483647 的整数 `unit_points`，作为发布者默认价；`operator` 只写 `"rate": { "source": "operator" }`，不提供默认金额。平台运营为已收录的第三方 ID 独立设置单价后，该价格优先于发布者默认价，不回写仓库。内置 `image-converter` 的单价锁定为 100 积分/张（0.10 元），只能暂停或恢复接单；内置 `document-converter` 按份使用运营定价。
+- `fixed` 必须提供 1–2147483647 的整数 `unit_points`，作为发布者默认价；`operator` 只写 `"rate": { "source": "operator" }`，不提供默认金额。平台运营为已收录的第三方 ID 独立设置单价后，该价格优先于发布者默认价，不回写仓库。按 **1 元 = 100 积分**，内置 `image-converter` 的单价锁定为 **10 积分/张（0.10 元）**，只能暂停或恢复接单；内置 `document-converter` 按份使用运营定价。
 - 报价不扣费。用户明确确认报价后，服务端按确认的输入数量扣费，桌面端在服务端确认结算后才开始本机转换。不会上传文件；本机转换失败不会自动退款，扣费结果未知时应查询或重试原请求，不新建扣费单。
 - 首次发布使用 `revision: 1`。已经发布的计费契约有内容变更（包括恢复旧值）时，必须使用大于上一已发布契约的修订号，不得复用或回退；仅调整 `operator` 的运营费率或升级制品不必修改契约。在仓库根目录运行 `node plugins/build-index.mjs`，提交源文件和按插件 ID 生成的 `plugins/pricing-index.json`；提交前用 `node plugins/build-index.mjs --check` 校验两个索引。可用 `node --test plugins/build-index.test.mjs` 运行独立的契约用例。
 - 定价目录交由平台审核和发布后才能用于新报价；服务端使用自己的可信目录和运营配置，客户端的目录仅供参考，不能提供或覆盖费率。导入制品、声明价格或使用同一类别都不会使第三方插件自动获得计费授权。

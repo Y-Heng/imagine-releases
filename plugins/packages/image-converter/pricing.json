@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "model": "per_unit",
   "currency": "points",
   "unit": "image",
   "rate": {
     "source": "fixed",
-    "unit_points": 100
+    "unit_points": 10
   }
 }

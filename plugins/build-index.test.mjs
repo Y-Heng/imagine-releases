@@ -106,12 +106,12 @@ test('built-in plugin IDs enforce policy, not just a matching file category', as
   await plugin('document-converter', 'document');
   await plugin('image-converter');
   await price('document-converter', tariff('document', fixed(100)));
-  await price('image-converter', tariff('image', fixed(100)));
+  await price('image-converter', tariff('image', fixed(10), 2));
   failed(build(), /Invalid pricing contract: document-converter\/pricing\.json/);
   await price('document-converter', tariff('document', operator));
-  await price('image-converter', tariff('image', fixed(101)));
-  failed(build(), /Invalid pricing contract: image-converter\/pricing\.json/);
   await price('image-converter', tariff('image', fixed(100), 2));
+  failed(build(), /Invalid pricing contract: image-converter\/pricing\.json/);
+  await price('image-converter', tariff('image', fixed(10), 2));
   passed(build());
 });
 

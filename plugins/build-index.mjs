@@ -68,7 +68,7 @@ async function readPricing(folder, id, categories) {
     || (unit !== 'file' && (categories.size !== 1 || !categories.has(unit)))
     || (fixed ? !fields(rate, ['source', 'unit_points']) || !positiveInt32(rate.unit_points)
       : !fields(rate, ['source']) || rate.source !== 'operator')
-    || (id === 'image-converter' && (unit !== 'image' || !fixed || rate.unit_points !== 100))
+    || (id === 'image-converter' && (unit !== 'image' || !fixed || rate.unit_points !== 10))
     || (id === 'document-converter' && (unit !== 'document' || fixed))) {
     throw new Error(`Invalid pricing contract: ${path}`);
   }
