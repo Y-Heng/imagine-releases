@@ -1,0 +1,109 @@
+name: Plugin release
+run-name: ${{ inputs.mode }} ${{ inputs.category }} plugin (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: Plugin to build
+        type: choice
+        required: true
+        options: [image, document]
+      mode:
+        description: Build without uploading, or request approval to publish
+        type: choice
+        required: true
+        default: validate
+        options: [validate, publish]
+      license_evidence:
+        description: 'Publish only: public HTTPS link to redistribution review and corresponding source/build materials'
+        type: string
+      compatibility_evidence:
+        description: 'Publish only: public HTTPS link to Windows desktop compatibility evidence'
+        type: string
+      desktop_version:
+        description: 'Publish only: already released desktop version tested with the candidate'
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: plugin-release-${{ inputs.mode == 'publish' && github.ref == 'refs/heads/main' && 'catalog-main' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'Y-Heng/imagine-releases' && github.ref == 'refs/heads/main' && inputs.mode == 'validate'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+      - name: Test the release and catalog guards
+        run: node --test scripts/plugin-release.test.mjs plugins/build-index.test.mjs
+      - name: Build and validate without uploading
+        env:
+          PLUGIN_CATEGORY: ${{ inputs.category }}
+        run: node scripts/plugin-release.mjs build "$env:PLUGIN_CATEGORY"
+
+  stage:
+    if: github.repository == 'Y-Heng/imagine-releases' && github.ref == 'refs/heads/main' && inputs.mode == 'publish'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      release_id: ${{ steps.candidate.outputs.release_id }}
+      record_sha256: ${{ steps.candidate.outputs.record_sha256 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+      - name: Run release and catalog safeguard tests
+        run: node --test scripts/plugin-release.test.mjs plugins/build-index.test.mjs
+      - name: Stage an unpublished Release candidate
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLUGIN_CATEGORY: ${{ inputs.category }}
+          LICENSE_EVIDENCE_URL: ${{ inputs.license_evidence }}
+          COMPATIBILITY_EVIDENCE_URL: ${{ inputs.compatibility_evidence }}
+          COMPATIBLE_DESKTOP_VERSION: ${{ inputs.desktop_version }}
+        run: node scripts/plugin-release.mjs stage "$env:PLUGIN_CATEGORY"
+
+  publish:
+    needs: stage
+    if: github.repository == 'Y-Heng/imagine-releases' && github.ref == 'refs/heads/main' && inputs.mode == 'publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: plugin-release-approval
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+      - name: Publish approved candidate and update the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLUGIN_CATEGORY: ${{ inputs.category }}
+          LICENSE_EVIDENCE_URL: ${{ inputs.license_evidence }}
+          COMPATIBILITY_EVIDENCE_URL: ${{ inputs.compatibility_evidence }}
+          COMPATIBLE_DESKTOP_VERSION: ${{ inputs.desktop_version }}
+          STAGED_RELEASE_ID: ${{ needs.stage.outputs.release_id }}
+          STAGED_RECORD_SHA256: ${{ needs.stage.outputs.record_sha256 }}
+        run: node scripts/plugin-release.mjs publish "$PLUGIN_CATEGORY"

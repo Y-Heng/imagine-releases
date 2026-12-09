@@ -19,6 +19,7 @@ $msiexec = Join-Path $env:SystemRoot 'System32\msiexec.exe'
 $expand = Join-Path $env:SystemRoot 'System32\expand.exe'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $sources = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'engine-sources.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$versions = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'runtime-versions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $notice = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY.txt') -Raw -Encoding UTF8
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -354,7 +355,10 @@ function Assert-Archive([string]$path, $expected) {
 
 function Build-Plugin([string]$kind) {
     $id = "$kind-converter"
-    $version = if ($kind -eq 'image') { '1.2.0' } else { '1.1.2' }
+    $version = $versions.$kind
+    if ($version -isnot [string] -or $version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+        throw "Invalid version in runtime-versions.json: $id"
+    }
     $asset = "$id-$version-windows-x64.demon"
     $metadata = "$id-$version.metadata.json"
     foreach ($name in $asset, $metadata) {

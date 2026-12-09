@@ -7,7 +7,7 @@
 | 文档格式转换 | 文字型 PDF → DOCX；DOC/DOCX/ODT/RTF/TXT、XLS/XLSX/ODS/CSV、PPT/PPTX/ODP 各组内互转及导出 PDF | LibreOffice、CPython + pdf2docx |
 | 图片格式转换 | JPEG、PNG、WebP、BMP、TIFF、GIF、ICO 互转；CR2/CR3 显影为 JPG、PNG 或 TIFF | ImageMagick、LibRaw（1.2.0 起） |
 
-目前公开的 `plugins/packages/` 中的 1.0.0 描述符仅声明插件能力，不包含转换引擎；GitHub 尚无插件 Release 附件，桌面市场还没有可下载的引擎制品。发布之前须完成第三方许可核验，并上传与索引校验值一致的制品。
+1.0.0 描述符仅声明插件能力，不包含转换引擎。只有目录收录了经验证的运行时制品，客户端才会提供在线安装；否则显示「暂不可在线安装」。
 
 ## 插件协议与发布
 
@@ -77,4 +77,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-runtime.ps1 `
 
 本地制备不等于有权公开再分发。请按 `THIRD-PARTY.txt` 逐项核实许可：保留上游许可、版权及归属声明；为 PyMuPDF/MuPDF 的 AGPL、LibRaw 或旧版 RawTherapee 等适用组件按许可提供该二进制版本的完整对应源码和必要构建材料（包括适用的捆绑库）；核实 Microsoft CRT、OpenMP 及其他原生依赖的再分发权利。上游项目链接本身不是源码提供或授权的保证。
 
-确认权利和源码材料齐备后，在 `imagine-releases` 为 `<id>-v<version>` 标签创建插件 Release 并上传原样附件；插件发布时显式指定仓库 `main` 为标签目标，并关闭 Latest 标记。未登录状态验证附件可下载，且下载大小和 SHA-256 与本地制品一致后，把对应描述符放入 `plugins/packages/<id>/<version>.demon`，必要时同步 `plugins/packages/<id>/pricing.json`；运行 `node plugins/build-index.mjs` 生成目录并运行 `node plugins/build-index.mjs --check` 校验，然后将描述符、计价文件和索引一同提交到 `main`。不要重新压缩制品、沿用旧哈希或让市场索引先指向未发布的文件。请勿把二进制、缓存、发布凭据或用户数据提交进 Git。
+先确认兼容的 Windows x64 桌面版已公开。用没有预装转换引擎的隔离 Windows 环境验证候选包的解压、本机转换和导入。新版的 ZIP/LibRaw 或 TAR.XZ 支持需与已发布桌面版核对；生产客户端在市场收录前不信任新候选描述符，预发布验收用同版本的隔离测试环境和可信候选目录，不提前改正式索引。公开后再用已发布客户端刷新插件中心，实测在线安装、离线导入和代表性转换。
+
+## GitHub Actions 发布流程
+
+1. **仓库一次性配置。** 工作流合入 `main` 后，在 **Settings → Environments** 创建 `plugin-release-approval`。在 **Required reviewers** 添加能独立核验许可和桌面兼容性的个人协作者（草稿需要仓库写权限）；启用 **Prevent self-review**，禁用管理员跳过保护规则。**Deployment branches and tags** 选 **Selected branches and tags**，只加 `main` 的 **Branch** 规则，不添加 tag。至少一位审核人不是触发者。流程使用内置 `GITHUB_TOKEN`，无需配置长期令牌；仓库策略需允许该令牌读取环境审批、创建 Release 草稿和提交插件目录到 `main`，不要关闭分支保护来重试。
+2. **只构建验包。** 到 **Actions → Plugin release → Run workflow**，分支选 `main`，`category` 选 `image` 或 `document`，`mode` 保持 `validate`。Windows x64 runner 检查完整 `.demon`、精确字节数、SHA-256 及目录生成，不上传附件或 Actions artifact，不修改市场。候选版本由 `runtime-versions.json` 指定。也可在本地验证已构建的制品：`node scripts/plugin-release.mjs validate image`（在仓库根目录运行，文档改用 `document`）。
+3. **申请公开发布。** 确认有权暂存制品后，在同一入口选 `publish`，填写 `desktop_version`（已公开的稳定版本）和两个公开 HTTPS 证据链接：`license_evidence`（再分发核验、适用组件的完整对应源码及构建材料）、`compatibility_evidence`（桌面兼容性验收）。工作流只上传**未发布草稿**，不创建 Actions artifact。审核人从草稿下载验收，在兼容性记录中写明本次制品的 SHA-256；在 **Run summary** 核对摘要与两项证据，再到同一 run 的 **Review deployments** 批准 `plugin-release-approval`。工作流核实批准来自独立配置审核人，并拒绝该环境的任何拒绝记录；有一项未核实就不批准。
+4. **自动上架。** 审批通过才公开 `<id>-v<version>` 的独立 Release，不设为 Latest。`build-index.mjs` 在临时目录验证拟上架的描述符和索引；流程从客户端使用的 URL 匿名下载 `<id>-<version>-windows-x64.demon`，核对精确字节数和 SHA-256，通过后才将描述符与安装索引一次提交到 `main`。不改 `updates.json`、`pricing.json` 或 `pricing-index.json`。随后用户刷新插件中心即可从正式索引安装，无需手动导入。两类插件分别运行；第一类上架后再从新的 `main` 触发第二类。
+
+本地回归（从仓库根目录执行）：`node --test scripts/plugin-release.test.mjs plugins/build-index.test.mjs`。发布状态、审批身份、字节数和 SHA-256 失败路径通过隔离的模拟响应验证，不调用线上发布 API。
+
+**失败处理：** 构建、审批或校验失败不会更新目录。正式发布只接受新发起的运行，不用 **Re-run jobs**，以免复用历史审批。上传中断、草稿校验失败或 `main` 变更导致草稿过期时，先核查日志；确认仍是未公开的废弃草稿后才删除草稿，再从当前 `main` 发起。若 Release 已公开但匿名校验或目录提交失败，不删除或覆盖附件：先排查下载或 `main` 提交权限，使用相同版本和证据重新发起审批，校验通过后只补目录；若制品本身不符，发布更高版本。不要重压缩制品、复用旧摘要，或把二进制、缓存和发布凭据提交进 Git。
