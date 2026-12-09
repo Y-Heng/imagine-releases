@@ -97,6 +97,10 @@ export async function validateBuild(root, plugin, dir) {
 
 function buildRuntime(root, plugin, dir) {
   const { GH_TOKEN, GITHUB_TOKEN, ...env } = process.env;
+  // PowerShell 7 can pass incompatible module paths through Node to Windows PowerShell 5.1.
+  for (const name of Object.keys(env)) {
+    if (name.toUpperCase() === 'PSMODULEPATH') delete env[name];
+  }
   command('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'plugins/build-runtime.ps1',
     '-Category', plugin.category, '-OutputPath', dir], { cwd: root, env });
 }
