@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "image-converter",
+  "version": "1.2.0",
+  "name": "图片格式转换",
+  "description": "批量转换 JPG、PNG、WebP、BMP、TIFF、GIF、ICO，支持将佳能 CR2、CR3 原始图像显影为 JPG、PNG 或 TIFF。",
+  "category": "image",
+  "routes": [
+    {
+      "engine": "imagemagick",
+      "inputs": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "bmp",
+        "tif",
+        "tiff",
+        "gif",
+        "ico"
+      ],
+      "outputs": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "bmp",
+        "tif",
+        "tiff",
+        "gif",
+        "ico"
+      ]
+    },
+    {
+      "engine": "libraw",
+      "inputs": [
+        "cr2",
+        "cr3"
+      ],
+      "outputs": [
+        "jpg",
+        "png",
+        "tiff"
+      ]
+    }
+  ],
+  "runtime": {
+    "size": 14176263,
+    "sha256": "610553a03ad3cc0b0f8f5a05a814d6466b609ed306ec2be24066da1bbb2c1511"
+  }
+}
