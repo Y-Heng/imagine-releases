@@ -156,7 +156,7 @@ function Trim-Office([string]$office) {
     }
 }
 
-function Install-Document([string]$runtime) {
+function Install-Document([string]$runtime, [string]$work) {
     $msi = Resolve-Source $sources.libreoffice
     $pythonZip = Resolve-Source $sources.python
     $wheels = @($sources.wheels | ForEach-Object { Resolve-Source $_ })
@@ -201,6 +201,9 @@ function Install-Document([string]$runtime) {
         try {
             foreach ($entry in $zip.Entries) {
                 if ($entry.FullName.EndsWith('/')) { continue } # Empty directories do not affect imports.
+                # Schema validation is not used by pdf2docx. Omit the whole optional
+                # module rather than leave it importing unlicensed stylesheets.
+                if ($stem -eq 'lxml-6.2.1' -and $entry.FullName.StartsWith('lxml/isoschematron/', [StringComparison]::Ordinal)) { continue }
                 $segments = $entry.FullName.Split('/')
                 foreach ($segment in $segments) { Assert-Segment $segment }
                 $target = $site
@@ -228,6 +231,15 @@ function Install-Document([string]$runtime) {
         Assert-PlainPath $_
         [IO.File]::Delete($_.FullName)
     }
+
+    # The wheel's COPYING is a dual-license label; ship the full AGPL text from its sdist.
+    $source = Resolve-Source $sources.pymupdfSource
+    $license = 'pymupdf-1.27.2.3/COPYING'
+    & $tar -xf $source -C $work $license
+    if ($LASTEXITCODE -ne 0) { throw 'PyMuPDF license extraction failed.' }
+    $licenseFile = Get-Item -LiteralPath (Join-Path $work $license)
+    Assert-PlainPath $licenseFile
+    [IO.File]::Copy($licenseFile.FullName, (Join-Path $site 'pymupdf-1.27.2.3.dist-info\AGPL-3.0.txt'))
 }
 
 function Assert-MicrosoftSignature([string]$path) {
@@ -293,6 +305,17 @@ function Install-Image([string]$runtime, [string]$work) {
             if ($null -eq $entry) { throw "Missing LibRaw archive entry: $relative" }
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $rawDir ([IO.Path]::GetFileName($relative))))
         }
+        # Keep the full DCB/FBDD and X3F license blocks, not just the credits in COPYRIGHT.
+        $notices = foreach ($relative in 'src/demosaic/dcb_demosaic.cpp', 'src/x3f/x3f_utils_patched.cpp') {
+            $entry = $rawArchive.GetEntry($prefix + $relative)
+            if ($null -eq $entry) { throw "Missing LibRaw notice source: $relative" }
+            $reader = [IO.StreamReader]::new($entry.Open())
+            try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            $block = [regex]::Match($text, '(?s)/\*(?:(?!\*/).)*?Redistributions in binary form(?:(?!\*/).)*?\*/')
+            if (-not $block.Success) { throw "Missing LibRaw binary redistribution notice: $relative" }
+            "$relative`n$($block.Value.Replace("`r`n", "`n"))"
+        }
+        [IO.File]::WriteAllText((Join-Path $rawDir 'NOTICE.txt'), ($notices -join "`n`n") + "`n", $utf8)
     } finally {
         $rawArchive.Dispose()
     }
@@ -370,16 +393,18 @@ function Build-Plugin([string]$kind) {
     $null = [IO.Directory]::CreateDirectory($runtime)
     try {
         if ($kind -eq 'document') {
-            Install-Document $runtime
+            Install-Document $runtime $work
             $engines = @('libreoffice', 'pdf2docx')
             $required = @('libreoffice/program/soffice.com', 'libreoffice/program/soffice.bin', 'libreoffice/license.txt',
                 'libreoffice/NOTICE', 'pdf2docx/python.exe', 'pdf2docx/python313._pth', 'pdf2docx/LICENSE.txt',
-                'pdf2docx/Lib/site-packages/pymupdf-1.27.2.3.dist-info/COPYING')
+                'pdf2docx/Lib/site-packages/pymupdf-1.27.2.3.dist-info/COPYING',
+                'pdf2docx/Lib/site-packages/pymupdf-1.27.2.3.dist-info/AGPL-3.0.txt')
         } else {
             Install-Image $runtime $work
             $engines = @('imagemagick', 'libraw')
             $required = @('imagemagick/magick.exe', 'imagemagick/LICENSE.txt', 'imagemagick/NOTICE.txt', 'imagemagick/vcomp140.dll',
                 'libraw/dcraw_emu.exe', 'libraw/libraw.dll', 'libraw/COPYRIGHT', 'libraw/LICENSE.CDDL', 'libraw/LICENSE.LGPL',
+                'libraw/NOTICE.txt',
                 'libraw/msvcp140.dll', 'libraw/vcruntime140.dll', 'libraw/vcruntime140_1.dll')
         }
         $roots = @(Get-ChildItem -LiteralPath $runtime -Force | Sort-Object Name)
