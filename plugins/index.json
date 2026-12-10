@@ -3,9 +3,9 @@
   "plugins": [
     {
       "manifest": {
-        "schema": 1,
+        "schema": 2,
         "id": "document-converter",
-        "version": "1.0.0",
+        "version": "1.1.2",
         "name": "文档格式转换",
         "description": "批量转换 Word、PDF、表格和演示文稿。支持文字型 PDF 转 DOCX，以及 Office、OpenDocument 和部分纯文本格式互转。",
         "category": "document",
@@ -67,10 +67,15 @@
               "pdf"
             ]
           }
-        ]
+        ],
+        "runtime": {
+          "size": 221350488,
+          "sha256": "2d897ff3ed291f1e163c40e03901a6103fbd9eacd5d643f0c7e97bed481105c6",
+          "format": "tar.xz"
+        }
       },
-      "size": 749,
-      "sha256": "8a7216cbfcda75bd73430d69a7a1a2caafa640f5326acf3d3e35f5f71c2bbe2e"
+      "size": 1281,
+      "sha256": "56fa15e751303bc6c430aea1142bb61ed614a58a86c6f7d3c5d8fca21a7cdcc7"
     },
     {
       "manifest": {
