@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,29 +13,37 @@ const digest = (data) => createHash('sha256').update(data).digest('hex');
 async function fixture(t, category = 'image') {
   const root = await mkdtemp(join(tmpdir(), 'plug-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const source = new URL('../plugins/', import.meta.url);
   const plugins = join(root, 'plugins');
-  await mkdir(plugins);
-  await cp(new URL('packages/', source), join(plugins, 'packages'), { recursive: true });
-  for (const name of ['build-index.mjs', 'index.json', 'pricing-index.json', 'runtime-versions.json']) {
-    await copyFile(new URL(name, source), join(plugins, name));
-  }
-  const versions = JSON.parse(await readFile(join(plugins, 'runtime-versions.json'), 'utf8'));
+  const version = '1.2.0';
   const id = `${category}-converter`;
-  const version = versions[category];
   const plugin = { category, id, version, tag: `${id}-v${version}`, asset: `${id}-${version}-windows-x64.demon` };
-  const manifest = JSON.parse(await readFile(join(plugins, 'packages', id, '1.0.0.demon'), 'utf8'));
-  if (category === 'image') {
-    for (const route of manifest.routes) if (route.engine === 'rawtherapee') route.engine = 'libraw';
+  const runtime = (kind) => ({ size: bytes.length, sha256: digest(bytes), ...(kind === 'document' ? { format: 'tar.xz' } : {}) });
+  const base = (kind) => ({
+    schema: 1, id: `${kind}-converter`, version: '1.0.0', name: `${kind} converter`, description: 'Converts sample files', category: kind,
+    routes: [kind === 'image' ? { engine: 'imagemagick', inputs: ['jpg'], outputs: ['png'] }
+      : { engine: 'libreoffice', inputs: ['docx'], outputs: ['pdf'] }],
+  });
+  const release = (kind) => ({ ...base(kind), schema: 2, version, runtime: runtime(kind) });
+  const other = release(category === 'image' ? 'document' : 'image');
+  for (const kind of ['image', 'document']) {
+    const folder = join(plugins, 'packages', `${kind}-converter`);
+    await mkdir(folder, { recursive: true });
+    const rate = kind === 'image' ? { source: 'fixed', unit_points: 10 } : { source: 'operator' };
+    await writeFile(join(folder, 'pricing.json'), JSON.stringify({ schema: 1, revision: 1, model: 'per_unit', currency: 'points', unit: kind, rate }));
+    // Simulate a prior publication in the other category, independent of the real catalog.
+    const baseline = kind === other.category ? other : base(kind);
+    await writeFile(join(folder, `${baseline.version}.demon`), JSON.stringify(baseline));
   }
-  manifest.schema = 2;
-  manifest.version = version;
-  manifest.runtime = { size: bytes.length, sha256: digest(bytes), ...(category === 'document' ? { format: 'tar.xz' } : {}) };
+  await writeFile(join(plugins, 'runtime-versions.json'), JSON.stringify({ image: version, document: version }));
+  const builder = join(plugins, 'build-index.mjs');
+  await copyFile(new URL('../plugins/build-index.mjs', import.meta.url), builder);
+  execFileSync(process.execPath, [builder]);
+  const manifest = release(category);
   const output = join(root, 'candidate');
   await mkdir(output);
   await writeFile(join(output, plugin.asset), bytes);
   await writeFile(join(output, `${id}-${version}.metadata.json`), `${JSON.stringify(manifest, null, 2)}\n`);
-  return { root, plugins, output, plugin, manifest };
+  return { root, plugins, output, plugin, manifest, other };
 }
 
 for (const category of ['image', 'document']) {
@@ -112,8 +121,8 @@ test('anonymous asset response must match declared bytes and stay on GitHub host
   })), /outside the allowed GitHub download hosts/);
 });
 
-async function stagedRelease(t) {
-  const { root, output, plugin, manifest } = await fixture(t);
+async function stagedRelease(t, category) {
+  const { root, output, plugin, manifest, other } = await fixture(t, category);
   const repo = 'Y-Heng/imagine-releases';
   const api = `https://api.github.com/repos/${repo}`;
   const sha = 'a'.repeat(40);
@@ -181,22 +190,26 @@ async function stagedRelease(t) {
   const publish = (overrides) => runRelease('publish', plugin.category, { root, env: {
     ...env, STAGED_RELEASE_ID: outputs.release_id, STAGED_RECORD_SHA256: outputs.record_sha256, ...overrides,
   } });
-  return { state, publish, plugin, manifest, sha };
+  return { state, publish, plugin, manifest, other, sha };
 }
 
-test('approved candidate is published without becoming Latest and gets one verified catalog commit', async (t) => {
-  const { state, publish, plugin, manifest, sha } = await stagedRelease(t);
-  await publish();
-  assert.equal(state.release.draft, false);
-  assert.equal(state.release.make_latest, 'false');
-  assert.equal(state.commits.length, 1);
-  const [commit] = state.commits;
-  assert.equal(commit.expectedHeadOid, sha);
-  const files = new Map(commit.fileChanges.additions.map(({ path, contents }) => [path, JSON.parse(Buffer.from(contents, 'base64'))]));
-  assert.deepEqual([...files.keys()], [`plugins/packages/${plugin.id}/${plugin.version}.demon`, 'plugins/index.json']);
-  assert.deepEqual(files.get(`plugins/packages/${plugin.id}/${plugin.version}.demon`), manifest);
-  assert.deepEqual(files.get('plugins/index.json').plugins.find((entry) => entry.manifest.id === plugin.id).manifest, manifest);
-});
+for (const category of ['image', 'document']) {
+  test(`approved ${category} candidate preserves the other published plugin and does not become Latest`, async (t) => {
+    const { state, publish, plugin, manifest, other, sha } = await stagedRelease(t, category);
+    await publish();
+    assert.equal(state.release.draft, false);
+    assert.equal(state.release.make_latest, 'false');
+    assert.equal(state.commits.length, 1);
+    const [commit] = state.commits;
+    assert.equal(commit.expectedHeadOid, sha);
+    const files = new Map(commit.fileChanges.additions.map(({ path, contents }) => [path, JSON.parse(Buffer.from(contents, 'base64'))]));
+    assert.deepEqual([...files.keys()], [`plugins/packages/${plugin.id}/${plugin.version}.demon`, 'plugins/index.json']);
+    assert.deepEqual(files.get(`plugins/packages/${plugin.id}/${plugin.version}.demon`), manifest);
+    const index = files.get('plugins/index.json').plugins;
+    assert.deepEqual(index.find((entry) => entry.manifest.id === plugin.id).manifest, manifest);
+    assert.deepEqual(index.find((entry) => entry.manifest.id === other.id).manifest, other);
+  });
+}
 
 test('re-run, changed record and missing approval cannot publish; bad anonymous bytes cannot update the catalog', async (t) => {
   const { state, publish } = await stagedRelease(t);
